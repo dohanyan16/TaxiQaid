@@ -729,3 +729,10 @@ The current owner's operational request supersedes older frontend-only NCR/roste
 - Both Roster Management and Driver Portal Weekly Schedule show Coming Soon. Neither loads an import/schedule worker, model or PDF generator. Preserve historical data and libraries used by other modules.
 - User Directory has exactly one Updated At UTC, at the end of the technical Record ID / Row Version / Updated At UTC trio, consistent with Drivers/Fleet. Other spreadsheet structures remain unchanged.
 - New Driver UID/Iqama linkage/provisioning and Master-approved short-lived, single-use recovery need separate reviewed SQL/production approval. Supabase remains security authority. No plaintext credential, password hash, recovery link or token belongs in Google Sheets.
+
+
+## Operational integration implementation — November 25, 2026
+
+[Operational integration release](OPERATIONAL_INTEGRATION_RELEASE.md) records the implemented review candidate and exact activation boundary. Earlier frontend-only descriptions above remain historical; they do not override the new permission-bound read/write adapters. Supabase remains authoritative for accounts, permissions, profile decisions and recovery. No Driver authentication, hosted write, account change or Pages publication was performed by this implementation.
+
+The v3 restricted coordinator seals and verifies cross-workbook plans, retains uncertain receipts, allocates permanent IDs and supports controlled manual imports. Application locks do not lock Google editors. Existing policy gaps are preserved: Training requirement applicability/validity/completion and authenticated Driver acknowledgment are not invented; Driver password reset cannot be performed through Sheets; profile application needs an approved private request and stable driver reference. Optional fields missing from approved templates require a mapping decision rather than silently losing input. See the release for concrete supported operations, unchanged original-source relationships and rollback.

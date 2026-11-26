@@ -1,32 +1,7 @@
 /** Frontend inspection preview. Database integration pending. */
 
 // Inspection field definitions are retained for future database integration.
-const TRIPCHECK_QUESTIONS = Object.freeze([
-  ["tc_documents", "Valid Documents"],
-  ["tc_uniform", "Required Uniform"],
-  ["tc_doors", "Doors Working"],
-  ["tc_trunk", "Trunk Condition"],
-  ["tc_bonnet", "Bonnet Condition"],
-  ["tc_dashboard", "Dashboard Condition"],
-  ["tc_mirrors", "Mirrors Condition"],
-  ["tc_horn", "Horn Working"],
-  ["tc_seats", "Seats & Belts"],
-  ["tc_ac", "A/C Working"],
-  ["tc_steering", "Steering & Odometer"],
-  ["tc_mdt", "MDT & Screen"],
-  ["tc_charging", "Charging Port"],
-  ["tc_cctv", "CCTV Cameras"],
-  ["tc_lights", "Lights Working"],
-  ["tc_housekeeping", "Housekeeping"],
-  ["tc_wipers", "Wipers Working"],
-  ["tc_oil_leak", "Oil Leakage"],
-  ["tc_other_leak", "Other Leakage"],
-  ["tc_tyres", "Tyres & Spare"],
-  ["tc_brakes", "Brakes & ABS"],
-  ["tc_safety", "Safety Equipment"],
-  ["tc_plates", "Number Plates"],
-  ["tc_toolkit", "Toolkit Bag"]
-]);
+const TRIPCHECK_QUESTIONS = TaxiQaidTripCheckModel.QUESTIONS;
 /** Frontend inspection preview. Database integration pending. */
 const TRIPCHECK_SHEET_ENDPOINTS = Object.freeze({});
 const tripCheckModal = document.getElementById("add-tripcheck-modal");
@@ -159,13 +134,13 @@ function showWizardStep(step) {
 
 async function populateTripCheckDropdowns() {
   // Relationship dropdowns remain empty until the future data sources are connected.
-  await Promise.all([fetchFleet(), fetchDrivers()]);
+  if(window.TAXIQAID_DEDICATED_AUTH?.enabled===true){const fleet=await TaxiQaidSources.references('fleet','tripcheck'),drivers=await TaxiQaidSources.references('drivers','tripcheck');fleetDatabase=fleet.records.map(r=>TaxiQaidSheetsModel.frontend('fleet',r));driversDatabase=drivers.records.map(r=>TaxiQaidSheetsModel.frontend('drivers',r));}else await Promise.all([fetchFleet(), fetchDrivers()]);
   setupTripCheckSelects();
 }
 
 /** Create a new blank inspection; no question is pre-answered. */
 openAddTripCheckBtn.addEventListener("click", async () => {
-  await populateTripCheckDropdowns();
+  try{await populateTripCheckDropdowns();}catch(error){document.getElementById('tripcheck-sync-status').textContent=error.message;return;}
   addTripCheckForm.reset();
   document.getElementById("tc-id").value = "";
   document.getElementById("tripcheck-modal-title").textContent = "New Trip Check";
@@ -274,13 +249,20 @@ wizardPrevBtn.addEventListener("click", () => {
 
 
 /** Frontend inspection preview. Database integration pending. */
+let tripCheckPendingSave=null;
 async function submitTripCheckToSheet(record, isUpdate) {
-  throw new Error("Database integration pending");
+  if(window.TAXIQAID_DEDICATED_AUTH?.enabled!==true)throw new Error('Database integration pending');
+  const existing=isUpdate?tripChecksDatabase.find(r=>r['Check ID']===record['Check ID']):null;
+  if(isUpdate&&!existing)throw new Error('Refresh the inspection before editing.');
+  if(!tripCheckPendingSave){const changes={};for(const k of ['Check Type','Car Plate','Driver Iqama','Odometer (KM)','Remarks','Signed'])changes[k]=String(record[k]??'');changes.answers=Object.fromEntries(TRIPCHECK_QUESTIONS.map(([code,label])=>[code,record[label]]));tripCheckPendingSave={command:isUpdate?'edit':'create',input:{operation:crypto.randomUUID(),recordId:existing?existing._recordId:null,expectedVersion:existing?existing._rowVersion:0,changes}};}
+  const result=await TaxiQaidSources.mutate('tripcheck',tripCheckPendingSave.command,tripCheckPendingSave.input);
+  tripCheckPendingSave=null;await refreshTripCheckPreview();return result;
 }
 
 /** Compatibility hook: no inspection is persisted in this phase. */
 async function reportSavedTripCheck(record) {
-  showIntegrationPending();
+  if(record?.saved!==true)throw new Error('Unverified inspection save.');
+  document.getElementById('tripcheck-sync-status').textContent='Inspection and audit saved and verified.';
 }
 
 function getTripCheckField(record, name) {
@@ -316,7 +298,10 @@ function collectTripCheckForm(existingRecord = null) {
 
 addTripCheckForm.addEventListener("submit", event => {
   event.preventDefault();
-  showIntegrationPending();
+  if(window.TAXIQAID_DEDICATED_AUTH?.enabled!==true){showIntegrationPending();return;}
+  if(!tripCheckSigned||scoreCurrentTripCheck().answered!==TRIPCHECK_QUESTIONS.length||!addTripCheckForm.reportValidity())return;
+  saveTripCheckBtn.disabled=true;
+  void submitTripCheckToSheet(collectTripCheckForm(),false).then(result=>{reportSavedTripCheck(result);closePreviewModal(tripCheckModal);}).catch(error=>{document.getElementById('tripcheck-sync-status').textContent=error.message;saveTripCheckBtn.textContent=tripCheckPendingSave?'Reconcile Pending Save':'Save Trip Check';}).finally(()=>{saveTripCheckBtn.disabled=false;});
 });
 
 /**
@@ -474,7 +459,12 @@ tripCheckEditModal.addEventListener("keydown", event => {
 /** Frontend inspection preview. Database integration pending. */
 tripCheckEditForm.addEventListener("submit", event => {
   event.preventDefault();
-  showIntegrationPending();
+  if(window.TAXIQAID_DEDICATED_AUTH?.enabled!==true){showIntegrationPending();return;}
+  if(!tripCheckEditForm.reportValidity())return;
+  const prior=tripChecksDatabase.find(r=>r['Check ID']===tripCheckEditingId);if(!prior)return;
+  const record={...prior,'Car Plate':document.getElementById('tripcheck-edit-plate').value,'Driver Iqama':document.getElementById('tripcheck-edit-driver').value,'Odometer (KM)':document.getElementById('tripcheck-edit-odometer').value,Remarks:document.getElementById('tripcheck-edit-remarks').value};
+  for(const [code,label]of TRIPCHECK_QUESTIONS)record[label]=document.getElementById('tripcheck-edit-'+code).value;
+  tripCheckEditSave.disabled=true;void submitTripCheckToSheet(record,true).then(result=>{reportSavedTripCheck(result);closeTripCheckEditor();}).catch(error=>{document.getElementById('tripcheck-sync-status').textContent=error.message;}).finally(()=>{tripCheckEditSave.disabled=false;});
 });
 
 function renderTripChecksTable(items) {
@@ -535,7 +525,9 @@ async function refreshTripCheckPreview(signal) {
   const sequence=++tripCheckRefreshSequence;
   const result=await TaxiQaidSources.read('tripcheck',{signal});
   if(sequence!==tripCheckRefreshSequence)return result;
-  tripChecksDatabase=result.records.map(row=>({...row.values,_recordId:row.id,_rowVersion:row.version}));
+  const answers=result.connected?await TaxiQaidSources.read('tripcheck',{signal,tab:'ANSWERS'}):{records:[]};
+  if(sequence!==tripCheckRefreshSequence)return result;
+  tripChecksDatabase=result.records.map(row=>{const record={...row.values,'Score (%)':row.values.Score,_recordId:row.id,_rowVersion:row.version};for(const [code,label]of TRIPCHECK_QUESTIONS)record[label]=answers.records.find(r=>r.values['Check ID']===row.values['Check ID']&&r.values['Question Code']===code)?.values.Answer||'';return record;});
   document.getElementById("tripcheck-sync-status").textContent=result.message;
   applyTripCheckFilters();
   return result;
@@ -880,4 +872,4 @@ updateTripCheckSignatureStatus();
   form.querySelectorAll("button[type=submit]").forEach(button => { button.type = "button"; button.addEventListener("click", showIntegrationPending); });
 });
 
-TaxiQaidModules.register('tripcheck',{onEnter:({signal})=>refreshTripCheckPreview(signal),onReset:()=>{tripCheckRefreshSequence++;tripChecksDatabase=[];applyTripCheckFilters();}});
+TaxiQaidModules.register('tripcheck',{onEnter:({signal})=>refreshTripCheckPreview(signal),onReset:()=>{tripCheckRefreshSequence++;tripCheckPendingSave=null;tripChecksDatabase=[];applyTripCheckFilters();}});

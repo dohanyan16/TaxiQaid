@@ -9,9 +9,10 @@ test('all reference-bound previews are explicit and no cross-module mutation or 
  }
  for(const page of ['drivers','fleet','user-management','roster'])assert.equal(vm.runInNewContext(binding+'\nTaxiQaidReferenceBindings.supported('+JSON.stringify(page)+')'),false);
  assert.doesNotMatch(binding,/https?:\/\/|innerHTML|fetch\(|\.update\(|\.insert\(/);
- assert.match(binding,/fetchFleet\(\{signal\}\)/);
- assert.match(binding,/fetchDrivers\(\{signal\}\)/);
- assert.match(binding,/complete:false/);
+ assert.match(binding,/TaxiQaidSources\.references\('fleet',page,signal\)/);
+ assert.match(binding,/TaxiQaidSources\.references\('drivers',page,signal\)/);
+ assert.match(binding,/complete:true/);
+ assert.match(binding,/server revalidates each assignment/);
 });
 test('cross-module references read the authorized Drivers and Fleet sources and refuse stale or revoked contexts',()=>{
  assert.match(data,/TaxiQaidSources\.read\('drivers',\{signal\}\)/);

@@ -29,10 +29,12 @@ function openPreviewModal(modal) {
   if (parent) { previewParentModal.set(modal, parent); parent.style.display = 'none'; parent.setAttribute('aria-hidden', 'true'); }
   modal.style.display = 'flex';
   modal.setAttribute('aria-hidden', 'false');
+  if(typeof TaxiQaidSelectUI!=='undefined')TaxiQaidSelectUI.sync(modal);
   modal.querySelector('.modal-content').scrollTop = 0;
   [...modal.querySelectorAll('input, select, textarea, button, [tabindex="0"]')].find(control => !control.disabled && control.getClientRects().length)?.focus();
 }
 function closePreviewModal(modal) {
+  if(typeof TaxiQaidSelectUI!=='undefined')TaxiQaidSelectUI.close();
   modal.style.display = 'none';
   modal.setAttribute('aria-hidden', 'true');
   const parent = previewParentModal.get(modal);
@@ -68,23 +70,26 @@ function initializeFrontendPreview() {
   });
   if(window.TAXIQAID_DEDICATED_AUTH?.enabled===true){const label=document.querySelector('label[for=um-create-login]');if(label)label.textContent='Username / Login Identifier';document.querySelectorAll('select option[value="Quality"]').forEach(option=>option.textContent='QHSE');}
   initializeSelectDescriptions();
+  if(typeof TaxiQaidSelectUI!=='undefined')TaxiQaidSelectUI.enhance();
 
 }
 
 /** Keep full native-select values readable without replacing specialized controls. */
 function initializeSelectDescriptions() {
   if(selectDescriptionsStarted)return;selectDescriptionsStarted=true;
-  const selects=[...document.querySelectorAll('select')];
+  const selects=[...document.querySelectorAll('select')];let anonymousSelect=0;
   const canvas=document.createElement('canvas');
   const context=canvas.getContext('2d');
   function describe(select) {
+    select.id||='preview-select-'+(++anonymousSelect);
     const text=select.selectedOptions[0]?.textContent || '';
     select.title=text;
-    let hint=select.nextElementSibling;
+    let hint=document.getElementById(select.id+'-selected-text')||select.nextElementSibling;
     if(!hint?.classList.contains('selected-option-text')) {
       hint=document.createElement('p');hint.className='selected-option-text';hint.id=`${select.id}-selected-text`;hint.hidden=true;select.after(hint);
       select.setAttribute('aria-describedby',[select.getAttribute('aria-describedby'),hint.id].filter(Boolean).join(' '));
     }
+    if(select.classList.contains('tq-native-select')){hint.hidden=true;return;}
     const style=getComputedStyle(select);
     context.font=style.font;
     const availableWidth=select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);

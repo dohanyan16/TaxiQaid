@@ -1,5 +1,6 @@
 # Operational integration review — 17 November 2026
 
+> Current implementation, per-workbook operation matrix, validation limits and one consolidated activation/rollback checklist: [Operational integration release](OPERATIONAL_INTEGRATION_RELEASE.md). Historical preparation/deployment notes below are not a v3 activation record.
 Branch: `feat/drivers-fleet-sheets-writes`. Production baseline: `4c3b0f5ba22c718e3475e19f55cd75924e3d20ef`.
 
 This is a development release, not an activation certificate. No hosted SQL, provider deployment, Secret, account, permission, Cron or production branch changes have been made in this work. The existing owner-verified Drivers/Fleet readonly service remains the production boundary. Legacy Apps Script stays disconnected.

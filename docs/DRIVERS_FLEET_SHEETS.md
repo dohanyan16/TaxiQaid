@@ -1,5 +1,6 @@
 # Drivers and Fleet — approved readonly Google Sheets integration
 
+> Current implementation, per-workbook operation matrix, validation limits and one consolidated activation/rollback checklist: [Operational integration release](OPERATIONAL_INTEGRATION_RELEASE.md). Historical preparation/deployment notes below are not a v3 activation record.
 ## Connected boundary
 
 `operational-data` is a separate JWT-protected Edge Function in the existing TaxiQaid project `mqkflwsvnzcaylxtvsje`. It never replaces login, get-my-access or manage-users. It uses only the three existing secrets: `TAXIQAID_GOOGLE_SERVICE_ACCOUNT_JSON`, `TAXIQAID_DRIVERS_SHEET_ID`, `TAXIQAID_FLEET_SHEET_ID`. No secret value, private JSON credential file, new account, schema or role is needed for reads. OAuth uses the fixed `spreadsheets.readonly` scope, fixed Google token/API hosts and RS256 signing in server memory. Redirects are rejected. There is no Apps Script or browser-to-Google credential path.

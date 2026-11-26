@@ -1,40 +1,26 @@
-# TaxiQaid — enlaces Google Sheets → páginas (fase 1)
+# Google Sheets page bindings
 
-Fecha: 17 de noviembre de 2026. Alcance aprobado: **conectar solo la lectura de la pestaña DATA**, con los permisos actuales. No activar operaciones de negocio, escrituras entre libros, aprobaciones, ni nuevas funciones de Helpdesk o Appeals.
+Current implementation and activation evidence: [Operational integration release](OPERATIONAL_INTEGRATION_RELEASE.md). All access uses the existing protected operational-data function. Workbook IDs remain in server Secrets; no browser chooses a workbook or arbitrary range. Sixteen workbooks bind to fourteen existing administrative destinations. Helpdesk has no workbook; Roster stays Coming Soon.
 
-## Mapa de los 16 libros existentes
-
-| Google Sheet | Página de TaxiQaid | Fuente interna | Situación en el código |
+| Workbook / backend key | Existing page | Native data/form binding | Additional approved tabs |
 |---|---|---|---|
-| Drivers Management | Drivers Management | `drivers` | Lector propio existente |
-| Fleet Management | Fleet Management | `fleet` | Lector propio existente |
-| Accident Tracker | Accident Tracker | `accidents` | Lector de tabla propio |
-| Breakdown Tracker | Breakdown Tracker | `breakdowns` | Panel DATA solo lectura |
-| Maintenance Tracker | Maintenance Tracker | `maintenance` | Panel DATA solo lectura |
-| Fuel Tracker | Fuel Tracker | `fuel` | Panel DATA solo lectura |
-| Trip Check | Trip Check | `tripcheck` | Lector de tabla propio |
-| NCR Tracker | NCR Tracker | `ncr` | Panel DATA solo lectura |
-| Traffic Violations | Traffic Violations | `penalties` | Lector de tabla propio |
-| Training Tracker | Training Tracker | `training` | Panel DATA solo lectura |
-| Driver Deductions | Driver Deductions | `driver-deductions` | Panel DATA solo lectura |
-| Driver Appeals | Driver Appeals | `driver-appeals` | Lector propio, operaciones aplazadas |
-| Customer Care | Customer Care | `customer-care` | Panel DATA solo lectura |
-| Driver Profile Requests | User Management (Master) | `driver-profile-requests` | Panel DATA solo lectura |
-| User Directory | User Management (Master) | `user-directory` | Panel DATA solo lectura |
-| Driver Password Reset Requests | User Management (Master) | `driver-reset-requests` | Panel DATA solo lectura |
+| Drivers Management / drivers | Drivers Management | Existing driver directory/profile and eight-field Save | CHANGE_LOG |
+| Fleet Management / fleet | Fleet Management | Existing vehicle directory/profile, derived assignment/odometer | CHANGE_LOG |
+| Accident Tracker / accidents | Accident Tracker | accidents-table-body / add-accident-form | CHANGE_LOG |
+| Breakdown Tracker / breakdowns | Breakdown Tracker | breakdowns-table / breakdown-modal form | CHANGE_LOG |
+| Maintenance Tracker / maintenance | Maintenance Tracker | maintenance-requests, maintenance-overview, request/acceptance forms | REQUESTS, CHANGE_LOG |
+| Fuel Tracker / fuel | Fuel Tracker | fuel-table / fuel-form | CHANGE_LOG |
+| Trip Check / tripcheck | Trip Check | Existing wizard/editor/table/PDF; canonical 24 questions | ANSWERS, CHANGE_LOG |
+| NCR Tracker / ncr | NCR Tracker | ncr-records-table, ncr-scores-table / ncr-form | DRIVER_SCORE, FINANCIAL_APPROVAL, CATEGORIES, CHANGE_LOG |
+| Traffic Violations / penalties | Traffic Violations | penalties-table-body / existing detail view | CHANGE_LOG |
+| Training Tracker / training | Training Tracker | Existing three tables/session/enrollment forms | SIGNOFFS, CHANGE_LOG; server projections, not new Sheet tabs |
+| Driver Deductions / driver-deductions | Driver Deductions | Existing balances/expenses/applied tables and financial forms | EXPENSES, CHANGE_LOG |
+| Driver Appeals / driver-appeals | Driver Appeals | appeals-table / appeals-form | CHANGE_LOG |
+| Customer Care / customer-care | Customer Care | care-table / care-form | CHANGE_LOG |
+| User Directory / user-directory | User Management | Separate Master-only metadata panel | CHANGE_LOG |
+| Driver Profile Requests / driver-profile-requests | User Management | Existing private review queue plus Master-only operational mirror/apply panel | CHANGE_LOG |
+| Driver Password Reset Requests / driver-reset-requests | User Management | Master-only status metadata panel; no password action from Sheets | CHANGE_LOG |
 
-**Helpdesk:** entre los 16 libros presentados no figura un Google Sheet de Helpdesk. La página Helpdesk no debe inventar ni reutilizar otra fuente. El desarrollo y la conexión de su posible libro propio quedan pendientes.
+The current native adapter replaces active duplicate read-only panels on operational pages. It preserves data columns, existing forms/selectors/PDFs and adds only the actions needed for approved operations. Legacy authentication mode remains separate. Administrative panels never replace the working Supabase User Management interface. Source configuration and genuine deployment/read evidence remain distinct from local implementation tests.
 
-## Límites de la conexión inicial
-
-- La Edge Function `operational-data` lee cada módulo a través de su variable `TAXIQAID_*_SHEET_ID`; el navegador **nunca** recibe credenciales de Google ni IDs secretos.
-- Las pestañas `CHANGE_LOG`, `REQUESTS`, `ANSWERS`, `SIGNOFFS`, `EXPENSES`, `DRIVER_SCORE` o `FINANCIAL_APPROVAL` forman parte de los esquemas de los libros, pero **no son lectores activos ni flujos de escritura** de esta fase.
-- Los tres libros de directorio/solicitudes se muestran únicamente a cuentas Master en User Management. Los demás respetan el permiso de lectura de su página.
-- El control de escritura existente de Drivers es un proyecto aparte; esta fase **no cambia ningún Secret, rol, permiso ni dato de producción**.
-- El test `tests/sheet-page-bindings.test.cjs` impide introducir rutas duplicadas, faltantes o apuntadas al libro incorrecto.
-
-## Verificación real aún pendiente
-
-La presencia de los Secrets y la ruta de código **no certifica** el valor real de cada ID ni que la cuenta de servicio Google pueda leer cada libro: los valores están ocultos por diseño. Cada libro requiere una lectura autenticada real de `DATA` por un usuario con acceso a su página; `0 records loaded` es válido cuando `DATA` está vacía, pero un error de encabezados/permisos no lo es.
-
-Los registros del servicio ya han confirmado correctamente algunas lecturas, pero **no se afirma que los 16 estén verificados en vivo**. No hace falta activar las funcionalidades futuras para comprobar esas lecturas. La cuenta propietaria puede recorrer las páginas con Refresh cuando se haga la validación de aceptación.
+Read and action capabilities come from the unchanged 107-key catalog, including nested view dependencies. Administrative mirrors are Master-only. Fixed-purpose Driver/Fleet references expose only the fields needed for an authorized form; a caller without Drivers/Fleet view does not receive the full directory. Eligible Customer Care assignees come from private Supabase account metadata, not an editable Sheet.

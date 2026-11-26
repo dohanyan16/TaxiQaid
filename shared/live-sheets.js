@@ -1,6 +1,6 @@
-/** Read-only live DATA panels for operational modules not yet wired to custom forms.
+/** Authorized administrative DATA panels for operational modules not yet wired to custom forms.
  * Supabase Edge Functions remain the only source; no Google credentials in the browser.
- * Do not use this component to create, edit, or approve records.
+ * Metadata synchronization never grants account access or performs password recovery.
  */
 const TaxiQaidLiveSheets=(()=>{
  const byPage=Object.freeze({
@@ -13,13 +13,13 @@ const TaxiQaidLiveSheets=(()=>{
  const values=row=>row?.values&&typeof row.values==='object'&&!Array.isArray(row.values)?row.values:{};
  const createPanel=(root,module)=>{
   const schema=TaxiQaidOperationalSchemas[module],panel=elem('section','card taxiqaid-live-records');
-  panel.dataset.sheetDomain=module;
+  panel.dataset.sheetDomain=module;panel.style.minWidth='0';panel.style.maxWidth='100%';panel.style.overflowWrap='anywhere';
   const title=elem('h3','',schema.label+' — Live Google Sheets Records');
-  const note=elem('p','preview-note','Read-only connection. Editing and cross-module actions are not enabled in this view.');
+  const note=elem('p','preview-note','Supabase remains authoritative for accounts, approvals and recovery. Google metadata cannot change authentication.');
   const bar=elem('div','action-row'),refresh=elem('button','btn-secondary','Refresh'),search=elem('input','');
   refresh.type='button';search.type='search';search.placeholder='Search authorized records…';search.setAttribute('aria-label','Search '+schema.label);search.autocomplete='off';
   search.style.maxWidth='380px';search.style.minWidth='160px';search.style.flex='1';
-  bar.append(search,refresh);
+  bar.style.flexWrap='wrap';bar.append(search,refresh);
   const status=elem('p','preview-note','Connecting to the authorized Google Sheet…');status.setAttribute('role','status');
   const wrap=elem('div','tracker-table-container');wrap.style.overflowX='auto';
   const table=elem('table',''),thead=elem('thead',''),tbody=elem('tbody','');
@@ -28,7 +28,11 @@ const TaxiQaidLiveSheets=(()=>{
   previous.type='button';next.type='button';navigation.append(previous,pageLabel,next);
   const detail=elem('section','');detail.hidden=true;detail.setAttribute('aria-live','polite');
   panel.append(title,note,bar,status,wrap,navigation,detail);root.append(panel);
-  let records=[],page=0,signal=null,serial=0;
+  let records=[],page=0,signal=null,serial=0,actions=[];
+  const sync=elem('button','btn-secondary','Synchronize Metadata');sync.type='button';sync.style.whiteSpace='normal';sync.style.maxWidth='100%';sync.hidden=true;bar.append(sync);let operation=null;
+  async function mutate(command,record){operation=operation||crypto.randomUUID();sync.disabled=true;try{await TaxiQaidSources.mutate(module,command,{operation,recordId:record?.id||null,expectedVersion:record?.version||0,changes:{}});operation=null;await load(signal);}catch(error){if(error.code==='NO_CHANGES'){operation=null;await load(signal);}else status.textContent=error.message;}finally{sync.disabled=false;}}
+  sync.addEventListener('click',()=>{void mutate('synchronize');});
+  if(module==='user-directory'){const recover=elem('button','btn-secondary','Check Pending Operational Save');recover.type='button';recover.style.whiteSpace='normal';recover.style.maxWidth='100%';bar.append(recover);recover.addEventListener('click',async()=>{recover.disabled=true;try{const state=await TaxiQaidSources.manual('recovery-list');if(!state.operations?.length)status.textContent='No pending operational saves.';for(const op of state.operations||[]){if(confirm('Reconcile the pending '+op.module+' operation? Only verified steps can advance.')){await TaxiQaidSources.manual('recover',{operation:op.operation});status.textContent='Operational receipt reconciled.';}}}catch(error){status.textContent=error.message;}finally{recover.disabled=false;}});}
   const visibleColumns=Object.entries(schema.fields||{}).filter(([,cfg])=>cfg.overview===true).map(([field])=>field);
   function matches(row){const q=search.value.toLocaleLowerCase().trim();return !q||Object.values(values(row)).some(v=>String(v??'').toLocaleLowerCase().includes(q));}
   function showDetail(record){
@@ -47,7 +51,7 @@ const TaxiQaidLiveSheets=(()=>{
    const filtered=records.filter(matches),last=Math.max(0,Math.ceil(filtered.length/25)-1);page=Math.min(page,last);
    for(const record of filtered.slice(page*25,(page+1)*25)){
     const tr=elem('tr','');for(const field of cols){const cell=elem('td','');cell.textContent=String(values(record)[field]??'');tr.append(cell);}
-    const action=elem('button','btn-secondary','View'),cell=elem('td','');action.type='button';action.addEventListener('click',()=>showDetail(record));cell.append(action);tr.append(cell);tbody.append(tr);
+    const action=elem('button','btn-secondary','View'),cell=elem('td','');action.type='button';action.addEventListener('click',()=>showDetail(record));cell.append(action);if(actions.includes('apply')&&values(record).Status==='approved_pending_application'){const apply=elem('button','btn-secondary','Apply Approved Change');apply.type='button';apply.addEventListener('click',()=>{if(confirm('Apply the approved private request to the linked driver?'))void mutate('apply',record);});cell.append(apply);}tr.append(cell);tbody.append(tr);
    }
    if(!filtered.length){const tr=elem('tr',''),cell=elem('td','table-empty','No matching authorized records.');cell.colSpan=cols.length+1;tr.append(cell);tbody.append(tr);}
    pageLabel.textContent='Page '+(page+1)+' of '+(last+1);previous.disabled=page===0;next.disabled=page>=last;
@@ -63,7 +67,7 @@ const TaxiQaidLiveSheets=(()=>{
     const result=await TaxiQaidSources.read(module,{signal:activeSignal});
     if(current!==serial||activeSignal?.aborted||!panel.isConnected)return;
     if(result.connected!==true)throw new Error('The operational Google Sheet is not connected.');
-    records=result.records.map(row=>({id:row.id,values:values(row)}));page=0;render();
+    actions=result.actions||[];sync.hidden=!actions.includes('synchronize');records=result.records.map(row=>({...row,values:values(row)}));page=0;render();
    }catch(error){
     if(current!==serial||activeSignal?.aborted||!panel.isConnected)return;
     records=[];page=0;thead.replaceChildren();tbody.replaceChildren();

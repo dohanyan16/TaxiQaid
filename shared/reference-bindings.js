@@ -14,6 +14,8 @@ const TaxiQaidReferenceBindings=(()=>{
   'driver-deductions':[['expense-iqama','drivers','taxiqaid-expense-driver-options',[['expense-name','Full Name']]],['deduction-iqama','drivers','taxiqaid-deduction-driver-options',[['deduction-name','Full Name']]]],
   'customer-care':[['care-plate','fleet','taxiqaid-care-plate-options',[]]]
  });
+ let staff=[];
+ function populateAssignees(){const select=document.getElementById('care-assigned-to'),department=document.getElementById('care-department');if(!select||!department)return;const previous=select.value,key=({Operation:'operation',Fleet:'fleet',Finance:'finance',Maintenance:'maintenance',HR:'hr',IT:'it',QHSE:'qhse'})[department.value],eligible=staff.filter(r=>JSON.parse(r.values.Departments).includes(key));select.replaceChildren(new Option('Not assigned',''));for(const row of eligible)select.add(new Option(row.values['Full Name'],row.values.UID));if(eligible.some(r=>r.values.UID===previous))select.value=previous;select.disabled=!TaxiQaidAccess.can('customer-care.assign');const note=document.getElementById('care-assigned-note');if(note)note.textContent=key?eligible.length+' active authorized department users available.':'No matching account department exists for this selection. Leave the assignee empty.';if(typeof TaxiQaidSelectUI!=='undefined')TaxiQaidSelectUI.sync(select.parentElement);}
  const normalizePlate=value=>TaxiQaidSheetsModel.plate(value);
  const key=(record,type)=>String(type==='fleet'?record.Plate:record['Iqama Number']??record.Iqama??'').trim();
  const source=type=>type==='fleet'?fleetDatabase:driversDatabase;
@@ -64,20 +66,22 @@ const TaxiQaidReferenceBindings=(()=>{
   if(context?.accountType!=='Management')return;
   let fleetReady=false,driversReady=false;
   // Serialized to respect the two-source Google read bound when the page itself is loading.
-  if(needsFleet&&TaxiQaidAccess.can('fleet.view'))fleetReady=await fetchFleet({signal});
+  if(needsFleet&&TaxiQaidSources.allowed('fleet','references','DATA',page)){const result=await TaxiQaidSources.references('fleet',page,signal);if(signal?.aborted||TaxiQaidModules.current()!==page)return;fleetDatabase=result.records.map(r=>TaxiQaidSheetsModel.frontend('fleet',r));fleetReady=result.connected===true;}
   if(signal?.aborted||TaxiQaidModules.current()!==page)return;
-  if(needsDrivers&&TaxiQaidAccess.can('drivers.view'))driversReady=await fetchDrivers({signal});
+  if(needsDrivers&&TaxiQaidSources.allowed('drivers','references','DATA',page)){const result=await TaxiQaidSources.references('drivers',page,signal);if(signal?.aborted||TaxiQaidModules.current()!==page)return;driversDatabase=result.records.map(r=>TaxiQaidSheetsModel.frontend('drivers',r));driversReady=result.connected===true;}
   if(signal?.aborted||TaxiQaidModules.current()!==page)return;
   if(fleetReady||driversReady){
    for(const item of byPage[page]||[])if((item[1]==='fleet'?fleetReady:driversReady))applySelect(item);
    for(const item of inputs[page]||[])if((item[1]==='fleet'?fleetReady:driversReady))applyInput(item);
   }
   if(page==='training'&&driversReady&&typeof TaxiQaidTrainingPreview!=='undefined'){
-   // A full directory is NOT proof that a driver is eligible for a training session.
-   TaxiQaidTrainingPreview.setDriverSource(driversDatabase,{complete:false});
+   // This complete reference result permits selection; the server revalidates each assignment at save.
+   TaxiQaidTrainingPreview.setDriverSource(driversDatabase,{complete:true});
   }
+  if(page==='customer-care'&&TaxiQaidSources.allowed('user-directory','references','DATA',page)){try{const users=await TaxiQaidSources.references('user-directory',page,signal);if(signal?.aborted||TaxiQaidModules.current()!==page)return;staff=users.records;const department=document.getElementById('care-department');if(department.dataset.staffBound!=='true'){department.dataset.staffBound='true';department.addEventListener('change',populateAssignees);}populateAssignees();}catch{const note=document.getElementById('care-assigned-note');if(note)note.textContent='The private assignment directory is unavailable. No account or permission was changed.';}}
+  return {fleetReady,driversReady};
  }
- function reset(){
+ function reset(){staff=[];
   for(const entries of Object.values(byPage))for(const [id,type,output]of entries){
    const select=document.getElementById(id);
    if(select)select.replaceChildren(new Option('Select '+(type==='fleet'?'Plate':'Iqama'),''));

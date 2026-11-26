@@ -1,87 +1,70 @@
-# Operational development change manifest
+# Operational integration change manifest
 
-Base: `4c3b0f5ba22c718e3475e19f55cd75924e3d20ef` on main. Scope: complete current feature branch, including the initial CI repair. Private corrected template artifacts, workbooks, screenshots, benchmarks and raw logs are not committed. No production publication is implied.
+Files changed by this implementation relative to local merge commit `1d09a37`. Prior PR #14 selector work and fetched main history are retained. Private attachments, credentials, logs, screenshots and local tools are excluded.
 
-| Status | Path |
-| --- | --- |
-| A | `.github/workflows/drivers-fleet-writes-review.yml` |
-| M | `AGENTS.md` |
-| M | `auth-migration-preview.html` |
-| M | `docs/FRONTEND_RUNTIME.md` |
-| A | `docs/OPERATIONAL_CHANGE_MANIFEST.md` |
-| A | `docs/OPERATIONAL_INTEGRATION_REVIEW.md` |
-| M | `docs/OPERATIONAL_SHEETS_ARCHITECTURE.md` |
-| M | `docs/TAXIQAID_WORKFLOW_SPEC.md` |
-| M | `driver.html` |
-| M | `index.html` |
-| M | `modules/accidents/accidents.html` |
-| M | `modules/accidents/accidents.js` |
-| M | `modules/administration/user-management/user-management.js` |
-| M | `modules/breakdowns/breakdowns.html` |
-| M | `modules/compliance/ncr/ncr-policy.js` |
-| M | `modules/compliance/ncr/ncr.html` |
-| M | `modules/compliance/ncr/ncr.js` |
-| M | `modules/compliance/penalties/penalties.html` |
-| M | `modules/customer/customer-care/customer-care.html` |
-| M | `modules/customer/customer-care/customer-care.js` |
-| M | `modules/driver-portal/driver-portal.html` |
-| M | `modules/driver-portal/driver-portal.js` |
-| M | `modules/driver-portal/portal-policy.js` |
-| M | `modules/drivers/drivers.js` |
-| M | `modules/maintenance/maintenance.html` |
-| M | `modules/maintenance/maintenance.js` |
-| M | `modules/operations/fuel/fuel.html` |
-| M | `modules/people/driver-appeals/driver-appeals.html` |
-| M | `modules/people/driver-appeals/driver-appeals.js` |
-| M | `modules/people/driver-deductions/deductions-policy.js` |
-| M | `modules/people/driver-deductions/driver-deductions.html` |
-| M | `modules/people/driver-deductions/driver-deductions.js` |
-| D | `modules/people/roster/roster-pdf.js` |
-| D | `modules/people/roster/roster-worker.js` |
-| D | `modules/people/roster/roster.css` |
-| M | `modules/people/roster/roster.html` |
-| D | `modules/people/roster/roster.js` |
-| M | `modules/tripcheck/tripcheck.html` |
-| A | `schemas/operational-permission-proposal.json` |
-| A | `schemas/operational-template-contract.json` |
-| A | `schemas/user-directory-template-correction.json` |
-| M | `scripts/build-operational-data.cjs` |
-| A | `scripts/build-operational-overviews.cjs` |
-| A | `scripts/build-operational-schemas.cjs` |
-| M | `shared/asset-versions.js` |
-| M | `shared/bootstrap.js` |
-| M | `shared/dom.js` |
-| M | `shared/module-runtime.js` |
-| A | `shared/operational-schemas.js` |
-| M | `shared/operational-sources.js` |
-| A | `shared/operational-workflows.js` |
-| M | `shared/search.js` |
-| M | `shared/sheets-model.js` |
-| M | `shared/shell.html` |
-| M | `shared/workflow-options.js` |
-| M | `supabase/dashboard/operational-data.mjs` |
-| A | `supabase/functions/operational-data/domain-model.mjs` |
-| A | `supabase/functions/operational-data/google-write.mjs` |
-| M | `supabase/functions/operational-data/google.mjs` |
-| M | `supabase/functions/operational-data/handler.mjs` |
-| M | `supabase/functions/operational-data/index.ts` |
-| A | `supabase/functions/operational-data/write-engine.mjs` |
-| A | `supabase/functions/operational-data/write-receipts.mjs` |
-| A | `supabase/review/operational-data/02_write_receipts_rpc_review.sql` |
-| A | `tests/_operational-write-fixture.cjs` |
-| M | `tests/broker-postgres.cjs` |
-| A | `tests/driver-writes.browser.cjs` |
-| M | `tests/ncr-policy.test.cjs` |
-| A | `tests/operational-workflows.test.cjs` |
-| A | `tests/packaging.test.cjs` |
-| M | `tests/people-models.test.cjs` |
-| M | `tests/people.browser.cjs` |
-| M | `tests/portal-permissions.test.cjs` |
-| M | `tests/portal.browser.cjs` |
-| M | `tests/roster.browser.cjs` |
-| M | `tests/sheets.browser.cjs` |
-| M | `tests/support.browser.cjs` |
-| M | `tests/ui.browser.cjs` |
-| M | `tests/user-admin.browser.cjs` |
-| M | `tests/workflow.browser.cjs` |
-| A | `tests/write-engine.test.cjs` |
+- `.github/workflows/drivers-fleet-writes-review.yml`
+- `auth-migration-preview.html`
+- `docs/DRIVERS_FLEET_SHEETS.md`
+- `docs/OPERATIONAL_CHANGE_MANIFEST.md`
+- `docs/OPERATIONAL_INTEGRATION_RELEASE.md`
+- `docs/OPERATIONAL_INTEGRATION_REVIEW.md`
+- `docs/OPERATIONAL_SHEETS_ARCHITECTURE.md`
+- `docs/SHEET_PAGE_BINDINGS.md`
+- `docs/TAXIQAID_WORKFLOW_SPEC.md`
+- `driver.html`
+- `index.html`
+- `modules/accidents/accidents.html`
+- `modules/administration/user-management/user-management.html`
+- `modules/administration/user-management/user-management.js`
+- `modules/breakdowns/breakdowns.html`
+- `modules/operations/fuel/fuel.js`
+- `modules/people/training/training.js`
+- `modules/tripcheck/tripcheck.js`
+- `scripts/build-fleet-readings.cjs`
+- `scripts/build-operational-data.cjs`
+- `scripts/build-operational-protocol-sql.cjs`
+- `scripts/check-operational-contracts.browser.js`
+- `shared/asset-versions.js`
+- `shared/bootstrap.js`
+- `shared/fleet-readings.js`
+- `shared/frontend-preview.js`
+- `shared/live-sheets.js`
+- `shared/module-runtime.js`
+- `shared/operational-actions.js`
+- `shared/operational-sources.js`
+- `shared/operational-ui.js`
+- `shared/operational-workflows.js`
+- `shared/reference-bindings.js`
+- `shared/search.js`
+- `shared/select-combobox.css`
+- `shared/select-combobox.js`
+- `shared/sheets-model.js`
+- `shared/tripcheck-model.js`
+- `supabase/dashboard/operational-data.mjs`
+- `supabase/functions/operational-data/domain-google.mjs`
+- `supabase/functions/operational-data/domain-handler.mjs`
+- `supabase/functions/operational-data/domain-planner.mjs`
+- `supabase/functions/operational-data/domain-writer.mjs`
+- `supabase/functions/operational-data/google.mjs`
+- `supabase/functions/operational-data/handler.mjs`
+- `supabase/functions/operational-data/index.ts`
+- `supabase/functions/operational-data/manual-import.mjs`
+- `supabase/functions/operational-data/write-receipts.mjs`
+- `supabase/review/operational-data/00_inspect_operational_state.sql`
+- `supabase/review/operational-data/03_domain_protocol_upgrade.sql`
+- `supabase/review/operational-data/04_admin_metadata_bridge.sql`
+- `supabase/review/operational-data/domain-protocol.template.sql`
+- `tests/_operational-domain-fixture.cjs`
+- `tests/broker-postgres.cjs`
+- `tests/operational-domain-fixtures.cjs`
+- `tests/operational-domain-security.test.cjs`
+- `tests/operational-domain.browser.cjs`
+- `tests/operational-domain.deno.ts`
+- `tests/operational-domains.test.cjs`
+- `tests/operational-manual-import.test.cjs`
+- `tests/operational-workflows.test.cjs`
+- `tests/packaging.test.cjs`
+- `tests/reference-bindings.test.cjs`
+- `tests/sheet-page-bindings.test.cjs`
+- `tests/sheets.test.cjs`
+- `tests/user-admin.browser.cjs`

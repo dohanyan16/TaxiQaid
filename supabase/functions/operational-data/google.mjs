@@ -16,6 +16,11 @@ class GoogleReadError extends Error {
 export function safeGoogleFailure(error){return error instanceof GoogleReadError&&Object.hasOwn(failures,error.message)&&error.phase===failures[error.message]?{error:error.message,phase:error.phase,...(error.upstreamStatus?{upstreamStatus:error.upstreamStatus}:{})}:null;}
 const fail=(code,status)=>{throw new GoogleReadError(code,status);};
 
+export function classifiedSheetsFailure(status,data){
+ const disabled=Array.isArray(data?.error?.errors)&&data.error.errors.some(e=>e?.reason==='accessNotConfigured')||Array.isArray(data?.error?.details)&&data.error.details.some(e=>e?.reason==='SERVICE_DISABLED');
+ return new GoogleReadError(status===403&&disabled?'GOOGLE_SHEETS_API_DISABLED':status===401?'GOOGLE_SHEETS_TOKEN_REJECTED':status===403?'GOOGLE_SHEETS_PERMISSION_DENIED':status===404?'GOOGLE_SHEET_NOT_FOUND_OR_NOT_SHARED':status===429?'GOOGLE_QUOTA':status===0?'GOOGLE_SHEETS_NETWORK':'GOOGLE_SHEETS_HTTP',status);
+}
+
 export function parseGoogleAccount(raw){
  if(raw===undefined||raw===null||typeof raw==='string'&&!raw.trim())fail('GOOGLE_SECRET_MISSING');
  if(typeof raw!=='string')fail('GOOGLE_JSON_ROOT_INVALID');
@@ -65,9 +70,7 @@ export function createGoogleReader(env,{fetcher=fetch,now=Date.now,pause=ms=>new
  }
  async function sheetFailure(reply){
   const status=reply.status;let data;try{data=await bounded(reply,16384,'sheets');}catch{/* Non-JSON upstream errors still have a safe HTTP classification. */}
-  const disabled=Array.isArray(data?.error?.errors)&&data.error.errors.some(e=>e?.reason==='accessNotConfigured')||Array.isArray(data?.error?.details)&&data.error.details.some(e=>e?.reason==='SERVICE_DISABLED');
-  if(status===403&&disabled)fail('GOOGLE_SHEETS_API_DISABLED',status);
-  fail(status===401?'GOOGLE_SHEETS_TOKEN_REJECTED':status===403?'GOOGLE_SHEETS_PERMISSION_DENIED':status===404?'GOOGLE_SHEET_NOT_FOUND_OR_NOT_SHARED':status===429?'GOOGLE_QUOTA':'GOOGLE_SHEETS_HTTP',status);
+  throw classifiedSheetsFailure(status,data);
  }
  async function read(module,{continuation=false}={}){
   if(!['drivers','fleet'].includes(module)){operationalDomain(module);const configuredAllowlist=(env('TAXIQAID_OPERATIONAL_READ_DOMAINS')||'').trim();if(configuredAllowlist&&!configuredAllowlist.split(',').map(s=>s.trim()).includes(module))throw new Error('SOURCE_NOT_CONNECTED');}if(continuation&&snapshots.get(module)?.until>now())return snapshots.get(module).values;if(inflight.has(module))return inflight.get(module);if(active>=2)fail('READ_BUSY');active++;

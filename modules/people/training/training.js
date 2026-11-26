@@ -80,6 +80,8 @@ const TaxiQaidTrainingPreview = (() => {
   ['training-status','training-requirement-filter','training-attendance-session'].forEach(id=>$(id).addEventListener('change',renderViews));
   renderPicker();
   return Object.freeze({
+    getAssignedIds(){return [...assignedIds];},
+    setAssignedIds(ids){assignedIds=[...ids];$('training-assigned-count').textContent=assignedIds.length+' drivers selected';},
     setDriverSource(records,options={}) {selection.load(records,options);renderPicker();},
     setSnapshot(snapshot) {
       overview=(snapshot.overview||[]).map(record=>({...record}));sessions=(snapshot.sessions||[]).map(record=>({...record}));attendance=(snapshot.attendance||[]).map(record=>({...record}));

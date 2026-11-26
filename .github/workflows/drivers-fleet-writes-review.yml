@@ -1,4 +1,4 @@
-name: Review Drivers & Fleet staged writes
+name: Validate operational Sheets integration
 on:
   push:
     branches:
@@ -31,6 +31,8 @@ jobs:
           node --check supabase/functions/operational-data/write-engine.mjs
           node --check supabase/functions/operational-data/write-receipts.mjs
           node --check supabase/functions/operational-data/handler.mjs
+          node scripts/build-fleet-readings.cjs --check
+          node scripts/build-operational-protocol-sql.cjs --check
           node scripts/build-operational-data.cjs --check
           node scripts/build-asset-versions.cjs --check
       - name: Write tests with simulated providers
@@ -75,6 +77,6 @@ jobs:
           python3 -m http.server 8004 --bind 127.0.0.1 >/tmp/taxiqaid-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
-          for suite in sheets driver-writes workflow ui people roster support portal auth-migration main-auth-gate master-pilot user-admin lazy-security ksa-time; do
+          for suite in operational-domain sheets driver-writes workflow ui people roster support portal auth-migration main-auth-gate master-pilot user-admin lazy-security ksa-time; do
             node --require ./tests/deny-live-auth.cjs "tests/$suite.browser.cjs"
           done
