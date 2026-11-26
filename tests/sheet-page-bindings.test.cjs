@@ -112,12 +112,14 @@ test('14 approved sources are assigned to exactly the visible intended pages',()
   assert.match(source(script),new RegExp('TaxiQaidSources\\.read\\(["\x27]'+domain+'["\x27]'),'primary read '+domain);
  }
 });
-test('only the existing controlled Drivers save is available; operational workbooks are preview-only',()=>{
+test('operational forms use the v3 permission-bound mutation API while retaining the Drivers compatibility entry',()=>{
  const api=source('shared/operational-sources.js');
  const runtime=source('shared/module-runtime.js');
  for(const domain of Object.keys(domains))assert.doesNotMatch(api,new RegExp('update'+domain,'i'));
  assert.match(api,/updateDriver\(/);
- assert.match(runtime,/const backgroundRead=\['accidents','tripcheck','penalties','driver-appeals'\]/);
- assert.match(runtime,/const livePanelPage=\['breakdowns','maintenance','fuel','ncr','training','driver-deductions','customer-care','user-management'\]/);
+ assert.match(runtime,/const backgroundRead=\['tripcheck'\]/);
+ assert.match(runtime,/const operationalPage=/);
+ assert.match(runtime,/TaxiQaidOperationalUI\.enter\(name,section,signal\)/);
+ assert.match(api,/action:'mutate',command,operation,recordId,expectedVersion,changes/);
  assert.match(runtime,/TaxiQaidLiveSheets\.enter\(name,section,signal\)/);
 });

@@ -4,8 +4,13 @@ import postgres from 'npm:postgres@4.1.0';
 import {createClient} from 'npm:@supabase/supabase-js@2.119.0';
 import {createGoogleReader} from './google.mjs';
 import {createGoogleWriteAdapter} from './google-write.mjs';
-import {operationalConnectionOptions,createDriverReceipts} from './write-receipts.mjs';
+import {operationalConnectionOptions,createDriverReceipts,createDomainReceipts} from './write-receipts.mjs';
 import {createDriverWriteEngine} from './write-engine.mjs';
+import {createDomainGoogle} from './domain-google.mjs';
+import {createDomainPlanner} from './domain-planner.mjs';
+import {createDomainWriter} from './domain-writer.mjs';
+import {createManualImporter} from './manual-import.mjs';
+import {createDomainHandler} from './domain-handler.mjs';
 import {createDataHandler} from './handler.mjs';
 const require=createRequire(import.meta.url),schema=require('../../../shared/sheets-model.js'),permissions=require('../../../shared/permission-model.js');
 const project='https://mqkflwsvnzcaylxtvsje.supabase.co',key='sb_publishable_c6NqjXyYvryqdXpgTUS0jg_hnfxiTWd';
@@ -18,6 +23,7 @@ const connection=env('TAXIQAID_OPERATIONAL_DB_URL');
 const writesFlag=env('TAXIQAID_OPERATIONAL_WRITES_ENABLED')==='true';
 const controlledFlag=env('TAXIQAID_GOOGLE_WRITERS_CONTROLLED')==='true';
 let writer: ReturnType<typeof createDriverWriteEngine>|null=null;
+let domainHandler: ReturnType<typeof createDomainHandler>|null=null;
 let writerBoot='GATE_DISABLED',writerReason='NONE';
 if(writesFlag&&controlledFlag&&connection){
  try{
@@ -25,6 +31,8 @@ if(writesFlag&&controlledFlag&&connection){
   const coordinator=createDriverReceipts(db);
   const writeAuth=createGoogleReader(env,{oauthScope:'https://www.googleapis.com/auth/spreadsheets'});
   writer=createDriverWriteEngine({google:createGoogleWriteAdapter(env,{auth:writeAuth}),receipts:coordinator,schema,permissions});
+  const receipts=createDomainReceipts(db),domainGoogle=createDomainGoogle({env,auth:writeAuth}),planner=createDomainPlanner({google:domainGoogle,permissions,loadAssignableAccounts:(ctx:{uid:string})=>receipts.dispatch('metadata',{actor:ctx.uid,kind:'assignable-users'}),loadOfficeAccounts:(ctx:{uid:string})=>receipts.dispatch('metadata',{actor:ctx.uid,kind:'accounts'}),loadProfileRequests:(ctx:{uid:string})=>receipts.dispatch('metadata',{actor:ctx.uid,kind:'requests'})}),domainWriter=createDomainWriter({receipts,planner,google:domainGoogle,permissions}),importer=createManualImporter({receipts,google:domainGoogle});
+  domainHandler=createDomainHandler({google:domainGoogle,writer:domainWriter,importer,permissions,receipts});
   writerBoot='CLIENT_CREATED';
   // No UID, password, connection URL or SQL result is logged. This is a SELECT-only probe.
   void db`SELECT 1 AS connection_test`.then(()=>console.log(JSON.stringify({event:'OPERATIONAL_DB_PROBE',result:'CONNECTED'})))
@@ -36,7 +44,8 @@ if(writesFlag&&controlledFlag&&connection){
   writerReason=safe.includes(detail)?detail:'OPDB_CLIENT_INIT';
  }
 }else if(writesFlag&&controlledFlag&&!connection)writerBoot='DB_URL_MISSING';
+if(!domainHandler)domainHandler=createDomainHandler({google:createDomainGoogle({env,auth:google}),writer:null,importer:null,permissions,receipts:null});
 console.log(JSON.stringify({event:'OPERATIONAL_WRITER_BOOT',status:writerBoot,reason:writerReason,writesFlag,controlledFlag,hasConnection:Boolean(connection)}));
 // Local configuration/crypto only: no Google call, credential value or new diagnostic endpoint.
 void google.inspectConfiguration().then(result=>console.log(JSON.stringify({event:'OPERATIONAL_CONFIG',...result})));
-Deno.serve(createDataHandler({google,writer,verifyUser:async(token:string)=>{const {data,error}=await client.auth.getUser(token);if(error||!data.user||data.user.is_anonymous)return null;try{const value=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return {uid:data.user.id,expiresAt:value.exp};}catch{return null;}},loadAccess:async(token:string)=>{const reply=await fetch(project+'/functions/v1/get-my-access',{headers:{Authorization:'Bearer '+token,apikey:key,Origin:'https://dohanyan16.github.io'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});if(!reply.ok){await reply.body?.cancel();throw new Error([401,403].includes(reply.status)?'ACCESS_DENIED':'ACCESS_UNAVAILABLE');}return await reply.json();},metric:(result:Record<string,unknown>)=>console.log(JSON.stringify(result))}));
+Deno.serve(createDataHandler({google,writer,domainHandler,verifyUser:async(token:string)=>{const {data,error}=await client.auth.getUser(token);if(error||!data.user||data.user.is_anonymous)return null;try{const value=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return {uid:data.user.id,expiresAt:value.exp};}catch{return null;}},loadAccess:async(token:string)=>{const reply=await fetch(project+'/functions/v1/get-my-access',{headers:{Authorization:'Bearer '+token,apikey:key,Origin:'https://dohanyan16.github.io'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});if(!reply.ok){await reply.body?.cancel();throw new Error([401,403].includes(reply.status)?'ACCESS_DENIED':'ACCESS_UNAVAILABLE');}return await reply.json();},metric:(result:Record<string,unknown>)=>console.log(JSON.stringify(result))}));

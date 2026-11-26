@@ -6,11 +6,11 @@ const TaxiQaidSearch = (() => {
     accidents: {fields:['Accident ID',{key:'Car Plate',plate:true},'Driver Iqama','Driver Name'], id:'Accident ID'},
     breakdowns: {fields:['Breakdown ID',{key:'Car Plate',plate:true},'Driver Iqama','Driver Name'], id:'Breakdown ID'},
     requests: {fields:[{key:'Original Source ID',aliases:['ID']},{key:'Car Plate',plate:true},'Car Model','Sent By'], id:'Original Source ID'},
-    overview: {fields:['Maintenance ID','Original Source ID',{key:'Car Plate',plate:true},'Maintenance Engineer Iqama'], id:'Maintenance ID'},
-    fuel: {fields:['Fuel Record ID',{key:'Car Plate',plate:true},'Driver Iqama','Driver Name'], id:'Fuel Record ID'},
-    ncr: {fields:['NCR ID','Driver Iqama','Driver Name'], id:'NCR ID'},
+    overview: {fields:['Maintenance ID',{key:'Original Source ID',aliases:['Source ID']},{key:'Car Plate',plate:true},'Maintenance Engineer Iqama'], id:'Maintenance ID'},
+    fuel: {fields:[{key:'Fuel Record ID',aliases:['ID']},{key:'Car Plate',plate:true},{key:'Driver Iqama',aliases:['Iqama']},{key:'Driver Name',aliases:['Name']}], id:'Fuel Record ID'},
+    ncr: {fields:['NCR ID',{key:'Driver Iqama',aliases:['Iqama']},'Driver Name'], id:'NCR ID'},
     scores: {fields:['Driver Iqama','Driver Name'], id:'Driver Iqama'},
-    penalties: {fields:['ID','Driver Iqama','Driver Name',{key:'Car Plate',plate:true}], id:'ID'},
+    penalties: {fields:[{key:'ID',aliases:['Penalty ID']},'Driver Iqama','Driver Name',{key:'Car Plate',plate:true}], id:'ID'},
     appeals: {fields:['Appeal ID','Driver Iqama','Driver Name'], id:'Appeal ID'},
     trainingOverview: {fields:['Driver Iqama','Driver Name'], id:'Driver Iqama'},
     trainingSessions: {fields:['Session Reference','Training Name','Trainer'], id:'Session Reference'},
@@ -21,7 +21,7 @@ const TaxiQaidSearch = (() => {
     roster: {fields:['Driver Name','Driver Iqama',{key:'Car Plate',plate:true}], id:'Driver Iqama'},
     rosterDriver: {fields:['Driver Name','Driver Iqama'], id:'Driver Iqama'},
     rosterLocations: {fields:['Stop Name','Aliases'], id:'Stop Name'},
-    customerCare: {fields:[{key:'Customer Care Case ID',aliases:['ID','Case ID']},{key:'Car Plate',plate:true},'Customer Name'], id:'Customer Care Case ID'},
+    customerCare: {fields:[{key:'Customer Care Case ID',aliases:['ID','Case ID']},{key:'Car Plate',aliases:['Plate'],plate:true},'Customer Name'], id:'Customer Care Case ID'},
     helpdesk: {fields:['Ticket ID','Creator Email',{key:'Creator Name',aliases:['Created By']}], id:'Ticket ID'},
     tripcheck: {fields:['Check ID',{key:'Car Plate',plate:true},'Driver Iqama','Driver Name'], id:'Check ID'}
   };
@@ -130,7 +130,7 @@ const TaxiQaidSearch = (() => {
     inp.addEventListener('click',()=>{if(resetSelectedForNewSearch()){syncClear();show();}});
     button.addEventListener('click',()=>{if(resetSelectedForNewSearch()){syncClear();show();}else if(list.style.display==='block')close();else show();inp.focus({preventScroll:true});});
     clearButton.addEventListener('click',()=>{controller.clear();controller.show();inp.focus({preventScroll:true});});
-    const controller={input:inp,close,show,clear(){selected=null;items=[];list.replaceChildren();inp.value='';close();apply();syncClear();},
+    const controller={input:inp,close,show,rebind(source,render){getData=source;apply=render;selected=null;items=[];close();},clear(){selected=null;items=[];list.replaceChildren();inp.value='';close();apply();syncClear();},
       matches(record){return selected ? identify(record)===identify(selected) : matches(record,searchable,inp.value);}};
     controllers.set(inp.id,controller);close();syncClear();return controller;
   }
@@ -150,7 +150,7 @@ const TaxiQaidSearch = (() => {
     });
     document.addEventListener('click',event=>{if(!event.target.closest('.search-wrapper'))document.querySelectorAll('#add-tripcheck-modal .custom-dropdown').forEach(list=>list.style.display='none');});
   }
-  return Object.freeze({CONFIG,text,plate,read,matches,create});
+  return Object.freeze({CONFIG,text,plate,read,matches,create,bindSource(id,source,render){const controller=controllers.get(id);if(!controller)return false;controller.rebind(source,render);return true;},reset(){controllers.forEach(c=>c.clear());}});
 })();
 function getField(record,key) { return TaxiQaidSearch.read(record,key); }
 function matchText(record,keys,query) { return TaxiQaidSearch.matches(record,keys,query); }

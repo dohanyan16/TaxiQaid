@@ -30,7 +30,7 @@ const TAXIQAID_DEPOT_FUEL_PRICE_SAR_PER_LITER = 2.18;
     refStatus.textContent='Loading Fleet vehicles and Drivers from authorized Google Sheets…';
     refReload.disabled=true;
     try{
-      if(typeof TaxiQaidReferenceBindings==='undefined')throw new Error('Reference module unavailable.');
+      if(typeof TaxiQaidReferenceBindings==='undefined')await TaxiQaidModules.resource('shared/reference-bindings.js');
       await TaxiQaidReferenceBindings.enter('fuel');
       if(current!==refreshSerial||TaxiQaidModules.current()!=='fuel')return;
       const vehicles=[...plate.options].filter(o=>o.value).length,drivers=[...iqama.options].filter(o=>o.value).length;
@@ -65,7 +65,7 @@ const TAXIQAID_DEPOT_FUEL_PRICE_SAR_PER_LITER = 2.18;
     price.readOnly = detailsOnly || !outside;
     price.required = outside;
     if (!outside) {
-      price.value = TAXIQAID_DEPOT_FUEL_PRICE_SAR_PER_LITER.toFixed(2);
+      price.value = Object.hasOwn(modal.dataset,'depotPrice')?modal.dataset.depotPrice:TAXIQAID_DEPOT_FUEL_PRICE_SAR_PER_LITER.toFixed(2);
       location.value = '';
     }
     price.placeholder = outside ? 'Enter price in SAR/L' : '';

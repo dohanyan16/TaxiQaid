@@ -40,3 +40,21 @@ export function createDriverReceipts(sql){
  }
  return Object.freeze({ready:payload=>dispatch('ready',payload),claim:payload=>dispatch('claim',payload),seal:payload=>dispatch('seal',payload),advance:payload=>dispatch('advance',payload),finish:payload=>dispatch('finish',payload)});
 }
+/** v3 uses the same restricted login, SET ROLE and verified TLS configuration. */
+export function createDomainReceipts(sql){
+ async function dispatch(action,payload){
+  try{return await sql.begin('isolation level read committed',async tx=>{
+   const rows=await tx`SELECT session_user AS login,current_user AS actor,NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolinherit AS restricted FROM pg_catalog.pg_roles WHERE rolname=session_user`;
+   if(rows.length!==1||rows[0].login!=='taxiqaid_operational_login'||rows[0].actor!=='taxiqaid_operational_login'||rows[0].restricted!==true)throw new Error('Restricted coordinator required');
+   await tx`SET LOCAL ROLE taxiqaid_operational_backend`;
+   await tx`SELECT pg_catalog.set_config('statement_timeout','5000',true),pg_catalog.set_config('lock_timeout','1000',true)`;
+   const result=await tx`SELECT taxiqaid_auth_api.operational_dispatch_v3(${payload.actor}::uuid,${action},${JSON.stringify(payload)}::jsonb) AS result`;
+   if(result.length!==1||!result[0].result||typeof result[0].result!=='object')throw new Error('Coordinator response invalid');return result[0].result;
+  });}catch(error){
+   const allowed=['ADMIN_DENIED','MASTER_REQUIRED','FINANCE_REQUIRED','ACTION_DENIED','WRITE_BUSY','OPERATION_REUSED','VERSION_CONFLICT','SOURCE_RECONCILIATION_REQUIRED','MANUAL_IMPORT_IN_PROGRESS','UNRESOLVED_OPERATION','PRIVATE_REQUEST_CHANGED'];
+   if(allowed.includes(error?.message))throw new Error(error.message);
+   throw new Error('WRITE_COORDINATOR_UNAVAILABLE');
+  }
+ }
+ return Object.freeze({dispatch});
+}

@@ -8,6 +8,7 @@ const TaxiQaidSelectUI=(()=>{
  function enhanceSelect(select){
   if(bound.has(select)||select.multiple||select.size>1||select.closest('[data-tq-selector-exempt]'))return;
   const id=select.id||'tq-selector-'+(++seq),wrap=element('div','tq-select-control'),input=element('input','tq-select-query');
+  select.id||=id;
   input.type='search';input.id=id+'-query';input.autocomplete='off';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');
   const list=element('div','tq-select-list');list.id=id+'-options';list.setAttribute('role','listbox');
   input.setAttribute('aria-controls',list.id);input.setAttribute('aria-expanded','false');
@@ -16,10 +17,10 @@ const TaxiQaidSelectUI=(()=>{
   clear.setAttribute('aria-label','Clear selection');clear.title='Clear selection';
   toggle.setAttribute('aria-label','Show options');toggle.setAttribute('aria-controls',list.id);toggle.title='Show options';
   const label=select.id?[...document.querySelectorAll('label')].find(item=>item.htmlFor===select.id):null;
-  input.setAttribute('aria-label',label?.textContent?.trim()||'Choose option');
+  input.setAttribute('aria-label',label?.textContent?.trim()||select.getAttribute('aria-label')||'Choose option');
   input.placeholder=select.options[0]?.value===''?select.options[0].textContent.trim():'Type to search or select';
   if(label)label.htmlFor=input.id;
-  select.before(wrap);wrap.append(input,clear,toggle,list);
+  select.before(wrap);wrap.append(input,clear,toggle,list,select);
   select.classList.add('tq-native-select');select.tabIndex=-1;select.setAttribute('aria-hidden','true');
   let open=false,active=-1,candidates=[],suppress=false;
   const selectedText=()=>select.selectedIndex>=0&&select.value!==''?select.selectedOptions[0]?.textContent?.trim()||'':'';

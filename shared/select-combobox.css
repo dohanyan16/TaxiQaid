@@ -15,7 +15,7 @@
 .tq-select-option { display:block;width:100%;padding:var(--control-padding);text-align:left;background:var(--card-bg);color:var(--text-main);border:0;border-bottom:1px solid var(--border-color);white-space:normal;overflow-wrap:anywhere;cursor:pointer; }
 .tq-select-option:hover,.tq-select-option[aria-selected="true"] { background:var(--primary-soft);color:#7C3600; }
 .tq-select-empty { padding:.65rem;color:var(--text-muted);font-size:var(--font-small); }
-select.tq-native-select { position:absolute!important;width:1px!important;height:1px!important;min-height:1px!important;max-width:1px!important;opacity:0!important;pointer-events:none!important;padding:0!important;margin:0!important;border:0!important; }
+select.tq-native-select { position:absolute!important;left:0!important;top:0!important;min-width:1px!important;clip-path:inset(50%)!important;width:1px!important;height:1px!important;min-height:1px!important;max-width:1px!important;opacity:0!important;pointer-events:none!important;padding:0!important;margin:0!important;border:0!important; }
 #fuel-references-status { margin:.4rem 0; }
 
 /* Existing shared-search fields also gain a discrete clear button. */

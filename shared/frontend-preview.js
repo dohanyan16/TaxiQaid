@@ -77,13 +77,14 @@ function initializeFrontendPreview() {
 /** Keep full native-select values readable without replacing specialized controls. */
 function initializeSelectDescriptions() {
   if(selectDescriptionsStarted)return;selectDescriptionsStarted=true;
-  const selects=[...document.querySelectorAll('select')];
+  const selects=[...document.querySelectorAll('select')];let anonymousSelect=0;
   const canvas=document.createElement('canvas');
   const context=canvas.getContext('2d');
   function describe(select) {
+    select.id||='preview-select-'+(++anonymousSelect);
     const text=select.selectedOptions[0]?.textContent || '';
     select.title=text;
-    let hint=select.nextElementSibling;
+    let hint=document.getElementById(select.id+'-selected-text')||select.nextElementSibling;
     if(!hint?.classList.contains('selected-option-text')) {
       hint=document.createElement('p');hint.className='selected-option-text';hint.id=`${select.id}-selected-text`;hint.hidden=true;select.after(hint);
       select.setAttribute('aria-describedby',[select.getAttribute('aria-describedby'),hint.id].filter(Boolean).join(' '));
