@@ -33,7 +33,7 @@ const TaxiQaidSources=(()=>{
    const result=await reply.json().catch(()=>null);valid();
    if(!reply.ok){
      const code=result?.error,safe={VERSION_CONFLICT:'This record changed elsewhere. Cancel and Refresh before editing.',NO_CHANGES:'No changes to save.',PERMISSION_DENIED:'Driver edit permission denied.',WRITE_COORDINATOR_NOT_READY:'Saving is unavailable until the secure write coordinator is active.',INVALID_DATE:'Enter a valid date.',INVALID_PHONE:'Enter a valid phone number.',READONLY_FIELD:'Only the eight approved fields can be changed.',UNKNOWN_VEHICLE:'Select an existing Fleet vehicle.'};
-     const rejected=result?.rejected===true||code==='WRITE_COORDINATOR_NOT_READY';
+     const rejected=result?.rejected===true||code==='WRITE_COORDINATOR_NOT_READY'||reply.status===403&&code==='PERMISSION_DENIED';
      const failure=new Error(rejected?(safe[code]||'The change was rejected without saving. Correct the entered values.'):(code==='RECOVERY_REQUIRED'?'Save outcome uncertain. Check the same save status; do not start another operation.':'Unable to confirm the save. Reconcile the same operation before another write.'));
      failure.notSaved=rejected;throw failure;
    }
