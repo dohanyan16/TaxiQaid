@@ -4,12 +4,16 @@ const technical=['Record ID','Row Version','Updated At UTC'];
 const permanent={accidents:['Accident ID','ACD-',5],breakdowns:['Breakdown ID','BDW-',5],maintenance:['Maintenance ID','MTN-',6],ncr:['NCR ID','NCT-',5]};
 const immutable={drivers:['Iqama'],fleet:['Plate'],accidents:['Accident ID'],breakdowns:['Breakdown ID'],maintenance:['Maintenance ID','Source ID'],fuel:['ID'],tripcheck:['Check ID'],ncr:['NCR ID','Iqama','NCR Date'],penalties:['Penalty ID'],'driver-appeals':['Appeal ID'],training:['Session Reference'],'driver-deductions':['ID']};
 export function createManualImporter({receipts,google,now=Date.now,initializationOnly=false}){
- async function snapshot(module){const spec=google.spec(module);if(!spec)throw new Error('INVALID_SCOPE');const result={};for(const tab of Object.keys(spec.tabs)){if(tab==='CHANGE_LOG')continue;const value=await google.load(module,tab);result[tab]=value;}return result;}
+ async function snapshot(module){await google.assertTimeZone(module);const spec=google.spec(module);if(!spec)throw new Error('INVALID_SCOPE');const result={};for(const tab of Object.keys(spec.tabs)){if(tab==='CHANGE_LOG')continue;const value=await google.load(module,tab);result[tab]=value;}return result;}
  function publicStatus(state){return {status:state.status,scope:state.scope,pendingSource:state.pendingSource||null,confirmedSources:state.confirmedSources||0};}
  async function execute(input,ctx){
   if(ctx.verified!==true||ctx.accountType!=='Management'||ctx.role!=='super_admin')throw new Error('PERMISSION_DENIED');
   const payload={actor:ctx.uid,operation:input.operation,module:input.module,scope:input.changes?.scope};
   if(!/^[0-9a-f-]{36}$/.test(input.operation||''))throw new Error('INVALID_REQUEST');
+  if(input.action==='manual-begin'){
+   if(!Array.isArray(payload.scope)||!payload.scope.length||payload.scope.some(module=>!google.spec(module)))throw new Error('INVALID_SCOPE');
+   for(const module of payload.scope)await google.assertTimeZone(module);
+  }
   let state=await receipts.dispatch(input.action==='manual-begin'?'manual-begin':'manual-status',payload);
   if(input.action==='manual-begin'||input.action==='manual-status')return publicStatus(state);
   if(!['manual-capture','manual-open','manual-prepare','manual-commit','manual-finish','manual-cancel'].includes(input.action))throw new Error('ACTION_DENIED');
@@ -46,6 +50,7 @@ export function createManualImporter({receipts,google,now=Date.now,initializatio
    for(const [tab,value]of Object.entries(current))if(!step.tabs.some(t=>t.tab===tab))step.tabs.push({tab,beforeHash:value.hash,afterHash:value.hash,edits:[]});
    state=await receipts.dispatch('manual-prepare',{...payload,plan:{...step,highWater}});
   }else if(input.action==='manual-commit'){
+   await google.assertTimeZone(input.module);
    if(input.changes?.editorsStopped!==true)throw new Error('EDITORS_MUST_STOP');const step=state.plans[input.module];if(!step)throw new Error('IMPORT_NOT_PREPARED');
    if(step.confirmed)return publicStatus(state);
    if(state.pendingSource){if(state.pendingSource!==input.module||!await google.verifyStep(step))throw new Error('RECOVERY_REQUIRED');}

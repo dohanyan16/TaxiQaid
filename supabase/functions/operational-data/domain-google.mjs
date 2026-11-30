@@ -4,6 +4,19 @@ import {classifiedSheetsFailure,safeGoogleFailure} from './google.mjs';
 import {operationalFingerprint} from './write-engine.mjs';
 const require=createRequire(import.meta.url),schemas=require('../../../shared/operational-schemas.js'),sheets=require('../../../shared/sheets-model.js');
 const technical=['Record ID','Row Version','Updated At UTC'];
+/** Metadata compatibility only; operational dates always retain Asia/Riyadh.
+ * IANA tzdb backward explicitly links Antarctica/Syowa to Asia/Riyadh.
+ * Never infer acceptance from a current offset, locale or Intl canonicalization.
+ */
+export function inspectSpreadsheetTimeZone(value){
+ const exact=value==='Asia/Riyadh',alias=value==='Antarctica/Syowa';
+ let reportedTimeZone=exact||alias?value:null;
+ if(!reportedTimeZone&&typeof value==='string'&&value.length<=64&&/^[A-Za-z0-9_+:/.-]+$/.test(value)&&!/\s/.test(value)){
+  try{new Intl.DateTimeFormat('en',{timeZone:value});reportedTimeZone=value;}
+  catch{if(/^GMT[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value))reportedTimeZone=value;}
+ }
+ return {timezone:exact||alias?'PASS':'REVIEW_REQUIRED',reportedTimeZone,referenceTimeZone:'Asia/Riyadh',timezoneBasis:exact?'CANONICAL_RIYADH':alias?'IANA_RIYADH_LINK':reportedTimeZone?'UNAPPROVED_TIME_ZONE':'MISSING_OR_INVALID_TIME_ZONE'};
+}
 export function createDomainGoogle({env,auth,fetcher=fetch}){
  const cache=new Map(),waiters=[];let active=0;
  async function bounded(task){if(active>=2){if(waiters.length>=8)throw new Error('READ_BUSY');await new Promise(resolve=>waiters.push(resolve));}else active++;try{return await task();}finally{const next=waiters.shift();if(next)next();else active--;}}
@@ -54,7 +67,16 @@ export function createDomainGoogle({env,auth,fetcher=fetch}){
   for(const t of tabs){while(t.after.length>1&&t.after.at(-1).every(v=>v===''))t.after.pop();t.afterHash=await operationalFingerprint(t.after);const source=snapshots.get(t.tab);t.edits=[];for(let i=1;i<Math.max(source.raw.length,t.after.length);i++){const before=source.raw[i]||source.headers.map(()=>''),after=t.after[i]||source.headers.map(()=>'');if(JSON.stringify(before)!==JSON.stringify(after))t.edits.push({rowIndex:i,values:after});}delete t.after;}
   return {module,operation,workbookHash:await operationalFingerprint(module+':'+env(spec(module).secret)),tabs,events,records};
  }
+ async function assertTimeZone(module){
+  const meta=await call(module,'?fields=spreadsheetId,properties(timeZone)',{max:16384});
+  if(meta.spreadsheetId!==env(spec(module).secret))throw new Error('WORKBOOK_IDENTITY_MISMATCH');
+  const result=inspectSpreadsheetTimeZone(meta.properties?.timeZone);
+  if(result.timezone!=='PASS')throw new Error('SOURCE_TIMEZONE_REVIEW_REQUIRED');
+  return result;
+ }
  async function applyStep(step){
+  // This check precedes every provider mutation; a failed check sent no write.
+  try{await assertTimeZone(step.module);}catch(error){error.notApplied=true;throw error;}
   if(step.workbookHash!==await operationalFingerprint(step.module+':'+env(spec(step.module).secret)))throw new Error('WORKBOOK_IDENTITY_MISMATCH');
   for(const key of cache.keys())if(key.startsWith(step.module+':'))cache.delete(key);
   const beforeTabs=new Map();for(const t of step.tabs){const before=await load(step.module,t.tab);if(before.hash!==t.beforeHash)throw new Error('SOURCE_CHANGED');beforeTabs.set(t.tab,before);}
@@ -69,6 +91,7 @@ export function createDomainGoogle({env,auth,fetcher=fetch}){
   await call(step.module,':batchUpdate',{method:'POST',body:{requests,includeSpreadsheetInResponse:false},max:65536});
  }
  async function verifyStep(step){
+  await assertTimeZone(step.module);
   if(step.workbookHash!==await operationalFingerprint(step.module+':'+env(spec(step.module).secret)))return false;
   for(const t of step.tabs)if((await load(step.module,t.tab)).hash!==t.afterHash)return false;
   const ids=await logIndex(step.module);
@@ -78,7 +101,7 @@ export function createDomainGoogle({env,auth,fetcher=fetch}){
   return true;
  }
  async function history(module,id){if(typeof id!=='string'||id.length>128)throw new Error('INVALID_REQUEST');const value=await call(module,range('CHANGE_LOG','A:L')),raw=normalize(value.values||[],sheets.log),events=[];for(const row of raw.slice(1)){if(row[6]!==id)continue;if(events.length>=1000)throw new Error('AUDIT_LIMIT_REACHED');events.push({at:row[1],actor:/^[A-Za-z0-9_-]{1,64}$/.test(row[3])?row[3]:'Unavailable',action:row[5],fields:row[7]});}return events;}
- async function inspect(module){const meta=await call(module,'?fields=spreadsheetId,properties(timeZone),sheets(properties(title))',{max:65536});if(meta.spreadsheetId!==env(spec(module).secret))throw new Error('WORKBOOK_IDENTITY_MISMATCH');for(const tab of Object.keys(spec(module).tabs)){if(tab==='CHANGE_LOG'){const value=await call(module,range(tab,'1:1'),{max:32768});if(JSON.stringify(value.values?.[0])!==JSON.stringify(sheets.log))throw new Error('SHEET_LOG_HEADERS_MISMATCH');}else await load(module,tab);}return {identity:'PASS',headers:'PASS',timezone:meta.properties?.timeZone==='Asia/Riyadh'?'PASS':'REVIEW_REQUIRED',writePermission:'NOT_VERIFIED'};}
+ async function inspect(module){const meta=await call(module,'?fields=spreadsheetId,properties(timeZone),sheets(properties(title))',{max:65536});if(meta.spreadsheetId!==env(spec(module).secret))throw new Error('WORKBOOK_IDENTITY_MISMATCH');for(const tab of Object.keys(spec(module).tabs)){if(tab==='CHANGE_LOG'){const value=await call(module,range(tab,'1:1'),{max:32768});if(JSON.stringify(value.values?.[0])!==JSON.stringify(sheets.log))throw new Error('SHEET_LOG_HEADERS_MISMATCH');}else await load(module,tab);}return {identity:'PASS',headers:'PASS',...inspectSpreadsheetTimeZone(meta.properties?.timeZone),writePermission:'NOT_VERIFIED'};}
  async function verifyAll(plan){for(const step of plan.steps)if(!await verifyStep(step))return false;return true;}
- return Object.freeze({spec,configured,load,loadRead,inspect,history,buildStep,applyStep,verifyStep,verifyAll});
+ return Object.freeze({spec,configured,load,loadRead,inspect,assertTimeZone,history,buildStep,applyStep,verifyStep,verifyAll});
 }

@@ -12,6 +12,18 @@ The editor preserves blank and legacy dropdown/date/phone values until explicitl
 
 The existing source/identity hashes, global durable gate, per-step receipts and exact audit/data proofs are preserved. Google DATA batches update only changed cells and technical metadata; unrelated/read-only cells are not rewritten. Driver assignment changes recalculate only the affected existing Fleet assignments/availability, supporting multiple drivers. Each workbook's data and CHANGE_LOG are atomic; cross-workbook atomicity is not claimed. Ambiguous batches are never blindly resent.
 
+## Riyadh timezone alias correction — prepared, not deployed
+
+The owner obtained `properties.timeZone = "Antarctica/Syowa"` through a read-only Google Sheets API metadata request. Drivers returned HTTP 200, identity/header PASS and timezone REVIEW_REQUIRED while the visible setting was Riyadh and locale Spain. The deployed v14 implementation compared the identifier literally with `Asia/Riyadh`; it did not recognize the IANA link. This is a confirmed validator false positive, not evidence that the workbook's clock is wrong.
+
+[IANA tzdb backward](https://data.iana.org/time-zones/tzdb/backward) explicitly contains `Link Asia/Riyadh Antarctica/Syowa`. The prepared validator accepts **exactly** `Asia/Riyadh` and `Antarctica/Syowa`. It does not accept arbitrary UTC+03 zones, fixed offsets, `Etc/GMT-3`, seasonal zones or other regional identifiers. It does not depend on Intl returning the same canonical name on different runtimes. `Asia/Riyadh` remains the internal operational reference for dates/calculations; the workbook setting and Spanish locale are not rewritten.
+
+The existing protected Master-only inspect response gains `reportedTimeZone`, `referenceTimeZone` and `timezoneBasis`, without records, workbook IDs, tokens or account responses. The expected Syowa result after an approved deployment is `timezone=PASS`, `reportedTimeZone=Antarctica/Syowa`, `referenceTimeZone=Asia/Riyadh`, `timezoneBasis=IANA_RIYADH_LINK`. Missing/invalid/unapproved metadata remains REVIEW_REQUIRED. This new hosted result has **not** been executed or claimed PASS.
+
+Technical initialization uses the same check before creating a maintenance window, before snapshots/preparation, before commit and during verification/finish. Every DATA batch also checks before sending. An invalid zone raises `SOURCE_TIMEZONE_REVIEW_REQUIRED`; it cannot initialize the source or send a DATA batch. Failed post-write verification retains reconciliation and is never mislabeled as an unsent write. External Google edits/settings remain subject to the existing quiet-editor requirement; these checks are not a Google compare-and-swap lock.
+
+Owner-reported boot evidence is `GATE_DISABLED`, both flags false and `hasConnection=true`. The last field means the connection Secret is present, not that a restricted database connection was exercised while gates were disabled. No SQL, Secrets, flags, workbook changes, deployment or Pages publication is authorized by this correction. Deploy only the newly reviewed operational-data artifact after separate approval, preserving verify_jwt=true and closed gates, then rerun both metadata checks. Do not initialize either source until both pass.
+
 ## Deployment evidence — November 30, 2026
 
 Read-only management API inspection: TaxiQaid `mqkflwsvnzcaylxtvsje`, operational-data v11, verify_jwt=true, bundle `79d3fd0b1e75504295f735c288077cc37a3a7f3b6993dba9a0651c01ca7c6324`. get-my-access v67, login-with-identifier v68 and manage-users v14 remain unchanged. Owner-reported Drivers/Fleet reads are retained evidence, not a new authenticated test. No current authenticated owner session is available to this execution.
@@ -50,7 +62,7 @@ const driverControl = async body => {
 for (const module of ['drivers','fleet']) {
   const result = await driverControl({module,action:'inspect'});
   const check = result.sources[0];
-  console.log(module,{identity:check.identity,headers:check.headers,timezone:check.timezone,writePermission:'NOT_VERIFIED'});
+  console.log(module,{identity:check.identity,headers:check.headers,timezone:check.timezone,reportedTimeZone:check.reportedTimeZone,referenceTimeZone:check.referenceTimeZone,timezoneBasis:check.timezoneBasis,writePermission:'NOT_VERIFIED'});
 }
 ```
 

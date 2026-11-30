@@ -25,7 +25,7 @@ export function createDriversPlanner({google}){
 }
 export function createDriversHandler({google,writer,importer,receipts,permissions,now=Date.now}){
  return {async handle(input,ctx){
-  if(input.action.startsWith('manual-')){if(!['drivers','fleet'].includes(input.module)||input.changes?.scope?.some(m=>!['drivers','fleet'].includes(m)))throw new Error('ACTION_DENIED');if(!importer)throw new Error('WRITE_COORDINATOR_NOT_READY');return {source:'authorized-backend',import:await importer.execute(input,ctx)};}
+  if(input.action.startsWith('manual-')){if(ctx.role!=='super_admin'||!permissions.can(ctx,'user-management.edit-user'))throw new Error('PERMISSION_DENIED');if(!['drivers','fleet'].includes(input.module)||input.changes?.scope?.some(m=>!['drivers','fleet'].includes(m)))throw new Error('ACTION_DENIED');if(!importer)throw new Error('WRITE_COORDINATOR_NOT_READY');return {source:'authorized-backend',import:await importer.execute(input,ctx)};}
   if(['recover','recovery-list'].includes(input.action)){
    if(input.module!=='drivers'||ctx.role!=='super_admin'||!permissions.can(ctx,'user-management.edit-user'))throw new Error('PERMISSION_DENIED');if(!writer||!receipts)throw new Error('WRITE_COORDINATOR_NOT_READY');
    return {source:'authorized-backend',...(input.action==='recover'?await writer.recover(input.operation,ctx):{operations:await receipts.dispatch('recovery-list',{actor:ctx.uid})})};
