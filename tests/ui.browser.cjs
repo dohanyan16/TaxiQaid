@@ -60,15 +60,15 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
   await input.fill('no-match');assert.equal(await page.locator('#harness-input-suggestions [role=option]').count(),0);
   await page.locator('#page-title').click();assert.equal(await input.getAttribute('aria-expanded'),'false');
   await page.evaluate(()=>document.getElementById('search-harness').remove());
-  // Profile selection uses the correct identifier after a model/VIN or phone match.
+  // Profile selection uses the correct identifier after a model/VIN or Drivers plate match.
   await nav('fleet');
   await page.evaluate(()=>{fleetDatabase=[{Plate:'TEST 123',Model:'Synthetic model',VIN:'test-only-vin'}];});
   await page.locator('#fleet-plate-input').fill('test-only-vin');await page.locator('#fleet-plate-input').press('ArrowDown');await page.locator('#fleet-plate-input').press('Enter');
   assert.equal(await page.locator('#fleet-profile-container').isVisible(),true);assert.equal(await page.locator('#fleet-plate-input').inputValue(),'TEST 123');
   await page.evaluate(()=>{fleetDatabase=[];fleetSearch.clear();});
   await nav('drivers');
-  await page.evaluate(()=>{driversDatabase=[{'Iqama Number':'test-only-iqama','Full Name':'Synthetic driver','Phone Number':'test-only-phone'}];});
-  await page.locator('#driver-search-input').fill('test-only-phone');await page.locator('#driver-search-input').press('ArrowDown');await page.locator('#driver-search-input').press('Enter');
+  await page.evaluate(()=>{driversDatabase=[{'Iqama Number':'test-only-iqama','Full Name':'Synthetic driver','Phone Number':'test-only-phone','Car Plate':'TEST 456'}];});
+  await page.locator('#driver-search-input').fill('test-only-phone');assert.equal(await page.locator('#driver-dropdown [role=option]').count(),0);await page.locator('#driver-search-input').fill('TEST456');await page.locator('#driver-search-input').press('ArrowDown');await page.locator('#driver-search-input').press('Enter');
   assert.equal(await page.locator('#driver-profile-container').isVisible(),true);assert.equal(await page.locator('#driver-search-input').inputValue(),'test-only-iqama');
   await page.evaluate(()=>{driversDatabase=[];driverSearch.clear();});
   // Temporary local module fixtures verify search and independent filters together.

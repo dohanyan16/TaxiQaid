@@ -2,7 +2,7 @@
 const TaxiQaidSearch = (() => {
   const configs = {
     fleet: {fields: [{key:'Plate', aliases:['Car Plate'], plate:true}, 'VIN', 'Model', 'Brand'], id:'Plate'},
-    drivers: {fields: [{key:'Iqama Number', aliases:['Iqama','Driver Iqama']}, {key:'Full Name', aliases:['Name','Driver Name']}, {key:'Phone Number',aliases:['Phone','Driver Phone Number']}], id:'Iqama Number'},
+    drivers: {fields: [{key:'Iqama Number', aliases:['Iqama','Driver Iqama']}, {key:'Full Name', aliases:['Name','Driver Name']}, {key:'Car Plate',plate:true}], id:'Iqama Number'},
     accidents: {fields:['Accident ID',{key:'Car Plate',plate:true},'Driver Iqama','Driver Name'], id:'Accident ID'},
     breakdowns: {fields:['Breakdown ID',{key:'Car Plate',plate:true},'Driver Iqama','Driver Name'], id:'Breakdown ID'},
     requests: {fields:[{key:'Original Source ID',aliases:['ID']},{key:'Car Plate',plate:true},'Car Model','Sent By'], id:'Original Source ID'},
