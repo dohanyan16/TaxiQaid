@@ -12,7 +12,7 @@ test('shared matching trims whitespace, normalizes case and plates, and supports
 test('each module declares all required identifiers and preserves aliases and numeric zero',()=>{
  const fixtures={
   fleet:{'Car Plate':'ABC 123',VIN:'VIN-test',Model:'Model-test'},
-  drivers:{'Driver Iqama':'001','Driver Name':'Name-test','Phone Number':'555-test'},
+  drivers:{'Driver Iqama':'001','Driver Name':'Name-test','Car Plate':'ABC 123'},
   accidents:{'Accident ID':'ACD-test','Car Plate':'ABC123','Driver Iqama':'001','Driver Name':'Name-test'},
   breakdowns:{'Breakdown ID':'BDW-test','Car Plate':'ABC123','Driver Iqama':'001','Driver Name':'Name-test'},
   requests:{ID:'ACD-test','Car Plate':'ABC123','Car Model':'Model-test','Sent By':'Sender-test'},

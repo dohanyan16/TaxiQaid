@@ -1,4 +1,4 @@
-name: Review Drivers & Fleet staged writes
+name: Validate Drivers Management release
 on:
   push:
     branches:
@@ -43,6 +43,7 @@ jobs:
         run: npm install --prefix /tmp/taxiqaid-browser --no-audit --no-fund playwright@1.62.1
       - name: Schema contract and complete Node regressions
         run: |
+          node scripts/build-operational-protocol-sql.cjs --check
           node scripts/build-operational-schemas.cjs --check
           node scripts/build-operational-overviews.cjs --check
           node scripts/check-auth-catalog.cjs
@@ -59,6 +60,7 @@ jobs:
           TAXIQAID_TEST_PUBLIC_GATEWAY: 'true'
           TAXIQAID_TEST_USER_ADMIN: 'true'
           TAXIQAID_TEST_OPERATIONAL_WRITES: 'true'
+          TAXIQAID_TEST_DRIVERS_RELEASE: 'true'
         run: node tests/broker-postgres.cjs
       - name: Install pinned browser test runtime
         run: |
@@ -75,6 +77,6 @@ jobs:
           python3 -m http.server 8004 --bind 127.0.0.1 >/tmp/taxiqaid-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
-          for suite in sheets driver-writes workflow ui people roster support portal auth-migration main-auth-gate master-pilot user-admin lazy-security ksa-time; do
+          for suite in drivers-release sheets driver-writes workflow ui people roster support portal auth-migration main-auth-gate master-pilot user-admin lazy-security ksa-time; do
             node --require ./tests/deny-live-auth.cjs "tests/$suite.browser.cjs"
           done
